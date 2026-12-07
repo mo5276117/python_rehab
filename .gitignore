@@ -1,0 +1,17 @@
+# 仮想環境
+.venv/
+venv
+
+# バックアップファイル
+*~
+*.un~
+
+# インストール関連
+*.exe
+*.tar
+*.tar.xz
+Python-*/
+
+# Pythonキャッシュ
+__pycache__/
+*.pyc
