@@ -1,5 +1,0 @@
-print("Start")
-name = input("Name: ")
-print("You entered:", repr(name))
-print("Hello,", name)
-print("Done")
