@@ -13,7 +13,7 @@ def show_tasks(tasks):
 # メイン処理
 tasks = {}
 
-add_task(tasks, "Wordの復讐", "高")
+add_task(tasks, "Wordの復習", "高")
 add_task(tasks, "Pythonの関数練習")
 add_task(tasks, "Gitの確認", "低")
 
