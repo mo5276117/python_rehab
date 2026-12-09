@@ -1,6 +1,7 @@
 from google import genai
 import os
 from dotenv import load_dotenv
+import json
 
 load_dotenv()
 
@@ -23,16 +24,31 @@ while True:
         continue
 
     try:
+        prompt = f"""あなたは親切で簡潔なアシスタントです。
+以下のJSON形式で必ず回答してください。他の文章は含めないでください。
+
+{{
+  "answer": "質問への回答(3~5文以内)",
+  "confidence": "高 / 中 / 低 のいずれか"
+}}
+
+質問:{question}"""
+
         response = client.models.generate_content(
                 model="gemini-3.5-flash-lite",                                
-                #contents=f"以下の質問に簡潔に答えてください:\n{question}"
-                contents=[
-                    {"role": "user", "parts": [{"text": "あなたは親切で簡潔なアシスタントです。回答は日本語で、3~5文以内にまとめてください。"}]},
-                    {"role": "user", "parts": [{"text": question}]}
-                ]                                    
+                contents=prompt
         )
 
-        print("\n回答:")
-        print(response.text)
+        clean_text = response.text.strip().replace("　", " ")
+        data = json.loads(clean_text)
+
+        print("\n回答:", data.get("answer"))
+        print("確信度:", data.get("confidence"))
+        #print(response.text)
+        
+    except json.JSONDecodeError:
+        print("エラー: JSONの解析に失敗しました")
+        print("生の応答：", response.text)
+
     except Exception as e:
         print(f"エラーが発生しました: {e}")
