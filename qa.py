@@ -14,6 +14,8 @@ client = genai.Client(api_key=api_key)
 
 print("質問応答モード(終了するには'exit'と入力)")
 
+history = []
+
 while True:
     question = input("\n質問を入力してください： ")
     if question.lower() in ["exit", "終了", "quit"]:
@@ -24,6 +26,8 @@ while True:
         continue
 
     try:
+        # 履歴を含めたプロンプトを作る
+        history_text = "\n".join(history[-4:]) # 直近2往復分だけ使う
         prompt = f"""あなたは親切で簡潔なアシスタントです。
 以下のJSON形式で必ず回答してください。他の文章は含めないでください。
 
@@ -32,7 +36,10 @@ while True:
   "confidence": "高 / 中 / 低 のいずれか"
 }}
 
-質問:{question}"""
+これまでの会話：
+{history_text}
+
+新しい質問:{question}"""
 
         response = client.models.generate_content(
                 model="gemini-3.5-flash-lite",                                
@@ -42,10 +49,14 @@ while True:
         clean_text = response.text.strip().replace("　", " ")
         data = json.loads(clean_text)
 
-        print("\n回答:", data.get("answer"))
+        answer = data.get("answer", "")
+        print("\n回答:", answer)
         print("確信度:", data.get("confidence"))
-        #print(response.text)
         
+        # 履歴に追加
+        history.append(f"質問: {question}")
+        history.append(f"回答: {answer}")
+
     except json.JSONDecodeError:
         print("エラー: JSONの解析に失敗しました")
         print("生の応答：", response.text)
