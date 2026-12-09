@@ -24,9 +24,14 @@ while True:
 
     try:
         response = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=f"以下の質問に簡潔に答えてください:\n{question}"
+                model="gemini-3.5-flash-lite",                                
+                #contents=f"以下の質問に簡潔に答えてください:\n{question}"
+                contents=[
+                    {"role": "user", "parts": [{"text": "あなたは親切で簡潔なアシスタントです。回答は日本語で、3~5文以内にまとめてください。"}]},
+                    {"role": "user", "parts": [{"text": question}]}
+                ]                                    
         )
+
         print("\n回答:")
         print(response.text)
     except Exception as e:
