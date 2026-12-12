@@ -81,6 +81,10 @@ while True :
                 model="gemini-3.5-flash-lite",
                 contents=prompt
         )
+        print("\n--- 参考にした情報 ---")
+        for i, doc in enumerate(results["documents"][0]):
+            print(f"[{i+1}] {doc[:200]}...")  # 最初の200文字だけ表示
+        print("---")
         print("\n回答:", response.text)
     except Exception as e:
         print("エラー:", e)
