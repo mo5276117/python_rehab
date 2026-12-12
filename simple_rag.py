@@ -1,0 +1,74 @@
+
+from google import genai
+import os
+from dotenv import load_dotenv
+from pathlib import Path
+import chromadb
+from sentence_transformers import SentenceTransformer
+
+load_dotenv()
+api_key = os.getenv("GEMINI_API_KEY")
+if not api_key:
+    print("エラー: APIキーがありません")
+    exit(1)
+
+client = genai.Client(api_key=api_key)
+embedder = SentenceTransformer("all-MiniLM-L6-v2")
+
+# ChromaDBの準備
+chroma_client = chromadb.Client()
+collection = chroma_client.create_collection(name="my_docs")
+
+
+folder =input("要約したいフォルダのパスを入力(空欄なら現在のフォルダ): ").strip()
+if not folder:
+        folder = "."
+
+txt_files = list(Path(folder).glob("*.txt"))
+documents =[]
+ids = []
+
+for i, txt_file in enumerate(txt_files):
+    text= txt_file.read_text(encoding="utf-8")
+    if text.strip():
+        documents.append(text)
+        ids.append(f"doc_{i}")
+
+if documents:
+    embeddings = embedder.encode(documents).tolist()
+    collection.add(documents=documents, embeddings=embeddings, ids=ids)
+    print(f"{len(documents)} 個の文書を登録しました")
+else:
+    print("テキストファイルが見つかりません")
+    exit(1)
+
+# 質問ループ
+print("質問を入力してください(exitで終了)")
+while True :
+    question = input("\n質問: ")
+    if question.lower() in ["exit", "終了"]:
+        break
+    if not question.strip():
+        continue
+
+    # 関連する文書を検索
+    q_embedding = embedder.encode([question]).tolist()
+    results = collection.query(query_embeddings=q_embedding, n_results=2)
+    context = "\n\n".join(results["documents"][0])
+
+    # Geminiで回答
+    prompt = f"""以下の情報を参考にして、質問に答えてください。
+
+参考情報: 
+{context}
+
+質問:{question}"""
+
+    try:
+        response = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt
+        )
+        print("\n回答:", response.text)
+    except Exception as e:
+        print("エラー:", e)
