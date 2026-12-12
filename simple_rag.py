@@ -19,20 +19,32 @@ embedder = SentenceTransformer("all-MiniLM-L6-v2")
 chroma_client = chromadb.Client()
 collection = chroma_client.create_collection(name="my_docs")
 
+def split_text(text, chunk_size=500):
+    chunks = []
+    for i in range(0, len(text), chunk_size):
+        chunks.append(text[i:i+chunk_size])
+    return chunks
+
 
 folder =input("要約したいフォルダのパスを入力(空欄なら現在のフォルダ): ").strip()
 if not folder:
         folder = "."
 
 txt_files = list(Path(folder).glob("*.txt"))
-documents =[]
+documents = []
 ids = []
 
-for i, txt_file in enumerate(txt_files):
-    text= txt_file.read_text(encoding="utf-8")
+doc_id = 0
+
+for txt_file in txt_files:
+    text = txt_file.read_text(encoding="utf-8")
     if text.strip():
-        documents.append(text)
-        ids.append(f"doc_{i}")
+        chunks = split_text(text)
+        for chunk in chunks:
+            documents.append(chunk)
+            ids.append(f"doc_{doc_id}")
+            doc_id += 1
+
 
 if documents:
     embeddings = embedder.encode(documents).tolist()
