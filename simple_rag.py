@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 import chromadb
 from sentence_transformers import SentenceTransformer
+from pypdf import PdfReader
 
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -25,19 +26,31 @@ def split_text(text, chunk_size=500):
         chunks.append(text[i:i+chunk_size])
     return chunks
 
+def read_file(file_path):
+    if file_path.suffix.lower() == ".pdf":
+        reader = PdfReader(file_path)
+        text = ""
+        for page in reader.pages:
+            text += page.extract_text() or ""
+        return text
+    else:
+        return file_path.read_text(encoding="utf-8")
+
 
 folder =input("要約したいフォルダのパスを入力(空欄なら現在のフォルダ): ").strip()
 if not folder:
         folder = "."
 
-txt_files = list(Path(folder).glob("*.txt"))
+#txt_files = list(Path(folder).glob("*.txt"))
+#以下へ変更
+txt_files = list(Path(folder).glob("*.txt")) + list(Path(folder).glob("*.pdf"))
 documents = []
 ids = []
-
 doc_id = 0
 
-for txt_file in txt_files:
-    text = txt_file.read_text(encoding="utf-8")
+for file_path in txt_files:
+    #text = txt_file.read_text(encoding="utf-8")
+    text = read_file(file_path) #ここを read_fileに変更
     if text.strip():
         chunks = split_text(text)
         for chunk in chunks:
