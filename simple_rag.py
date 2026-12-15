@@ -67,6 +67,8 @@ else:
     print("テキストファイルが見つかりません")
     exit(1)
 
+history = []
+
 # 質問ループ
 print("質問を入力してください(exitで終了)")
 while True :
@@ -81,11 +83,22 @@ while True :
     results = collection.query(query_embeddings=q_embedding, n_results=2)
     context = "\n\n".join(results["documents"][0])
 
-    # Geminiで回答
-    prompt = f"""以下の情報を参考にして、質問に答えてください。
+    # 参考情報を表示
+    print("\n--- 参考にした情報 ---")
+    for i, doc in enumerate(results["documents"][0]):
+        print(f"[{i+1}] {doc[:200]}...")
+    print("---")
 
-参考情報: 
+    #履歴を含めたプロンプト
+    history_text = "\n".join(history[-4:]) # 直近2往復分   
+    # Geminiで回答
+    prompt = f"""以下の情報とこれまでの会話を参考にして、質問に答えてください。
+
+参考情報：
 {context}
+
+これまでの会話：
+{history_text}
 
 質問:{question}"""
 
@@ -94,10 +107,16 @@ while True :
                 model="gemini-3.5-flash-lite",
                 contents=prompt
         )
-        print("\n--- 参考にした情報 ---")
-        for i, doc in enumerate(results["documents"][0]):
-            print(f"[{i+1}] {doc[:200]}...")  # 最初の200文字だけ表示
-        print("---")
-        print("\n回答:", response.text)
+        #print("\n--- 参考にした情報 ---")
+        #for i, doc in enumerate(results["documents"][0]):
+        #    print(f"[{i+1}] {doc[:200]}...")  # 最初の200文字だけ表示
+        #print("---")
+        answer = response.text
+        print("\n回答:", answer)
+
+        # 履歴に追加
+        history.append(f"質問: {question}")
+        history.append(f"回答: {answer}")
+
     except Exception as e:
         print("エラー:", e)
