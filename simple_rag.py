@@ -6,6 +6,8 @@ from pathlib import Path
 import chromadb
 from sentence_transformers import SentenceTransformer
 from pypdf import PdfReader
+import chromadb
+from chromadb.config import Settings
 
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -16,9 +18,13 @@ if not api_key:
 client = genai.Client(api_key=api_key)
 embedder = SentenceTransformer("all-MiniLM-L6-v2")
 
-# ChromaDBの準備
-chroma_client = chromadb.Client()
-collection = chroma_client.create_collection(name="my_docs")
+## ChromaDBの準備
+#chroma_client = chromadb.Client()
+#collection = chroma_client.create_collection(name="my_docs")
+
+# 永続化対応
+chroma_client = chromadb.PersistentClient(path="./chroma_db")
+
 
 def split_text(text, chunk_size=500):
     chunks = []
@@ -36,36 +42,72 @@ def read_file(file_path):
     else:
         return file_path.read_text(encoding="utf-8")
 
+chunk_size_input = input("チャンクサイズを入力(空白なら500):").strip()
+chunk_size = int(chunk_size_input) if chunk_size_input else 500
+print(f"チャンクサイズ: {chunk_size}")
+
 
 folder =input("要約したいフォルダのパスを入力(空欄なら現在のフォルダ): ").strip()
 if not folder:
         folder = "."
 
-#txt_files = list(Path(folder).glob("*.txt"))
-#以下へ変更
 txt_files = list(Path(folder).glob("*.txt")) + list(Path(folder).glob("*.pdf"))
-documents = []
-ids = []
-doc_id = 0
-
-for file_path in txt_files:
-    #text = txt_file.read_text(encoding="utf-8")
-    text = read_file(file_path) #ここを read_fileに変更
-    if text.strip():
-        chunks = split_text(text)
-        for chunk in chunks:
-            documents.append(chunk)
-            ids.append(f"doc_{doc_id}")
-            doc_id += 1
 
 
-if documents:
-    embeddings = embedder.encode(documents).tolist()
-    collection.add(documents=documents, embeddings=embeddings, ids=ids)
-    print(f"{len(documents)} 個の文書を登録しました")
-else:
-    print("テキストファイルが見つかりません")
-    exit(1)
+# コレクションの取得または作成
+collection_name = "my_docs"
+try:
+    collection = chroma_client.get_collection(name=collection_name)
+    print("既存のコレクションを読み込みました")
+
+except:
+    collection = chroma_client.create_collection(name=collection_name)
+    print("新しいコレクションを作成しました")
+
+    # 初回のみ文書を登録
+    documents = []
+    ids = []
+    doc_id = 0
+
+    for file_path in txt_files:
+        text = read_file(file_path)
+        if text.strip():
+            chunks = split_text(text, chunk_size=chunk_size)
+            for chunk in chunks:
+                documents.append(chunk)
+                ids.append(f"doc_{doc_id}")
+                doc_id += 1
+
+    if documents:
+        embeddings = embedder.encode(documents).tolist()
+        collection.add(documents=documents, embeddings=embeddings, ids=ids)
+        print(f"{len(documents)} 個の文書を登録しました")
+    else:
+        print("テキストファイルが見つかりません")
+        exit(1)
+
+
+#documents = []
+#ids = []
+#doc_id = 0
+
+#for file_path in txt_files:
+#    text = read_file(file_path)
+#    if text.strip():
+#        chunks = split_text(text)
+#        for chunk in chunks:
+#            documents.append(chunk)
+#            ids.append(f"doc_{doc_id}")
+#            doc_id += 1
+
+
+#if documents:
+#    embeddings = embedder.encode(documents).tolist()
+#    collection.add(documents=documents, embeddings=embeddings, ids=ids)
+#    print(f"{len(documents)} 個の文書を登録しました")
+#else:
+#    print("テキストファイルが見つかりません")
+#    exit(1)
 
 history = []
 
@@ -85,8 +127,11 @@ while True :
 
     # 参考情報を表示
     print("\n--- 参考にした情報 ---")
-    for i, doc in enumerate(results["documents"][0]):
-        print(f"[{i+1}] {doc[:200]}...")
+    for i, (doc, distance) in enumerate(zip(results["documents"][0], results["distances"][0])):
+        # 距離が小さいほど類似度が高い (Chromaのデフォルト)
+        similarity = 1 - distance # おおよその類似度
+        print(f"[{i+1}] 類似度: {similarity: 3f}")
+        print(f"    {doc[:200]}...")
     print("---")
 
     #履歴を含めたプロンプト
@@ -107,10 +152,6 @@ while True :
                 model="gemini-3.5-flash-lite",
                 contents=prompt
         )
-        #print("\n--- 参考にした情報 ---")
-        #for i, doc in enumerate(results["documents"][0]):
-        #    print(f"[{i+1}] {doc[:200]}...")  # 最初の200文字だけ表示
-        #print("---")
         answer = response.text
         print("\n回答:", answer)
 
