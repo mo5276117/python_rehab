@@ -129,8 +129,8 @@ while True :
     print("\n--- 参考にした情報 ---")
     for i, (doc, distance) in enumerate(zip(results["documents"][0], results["distances"][0])):
         # 距離が小さいほど類似度が高い (Chromaのデフォルト)
-        similarity = 1 - distance # おおよその類似度
-        print(f"[{i+1}] 類似度: {similarity: 3f}")
+        #similarity = 1 - distance # おおよその類似度
+        print(f"[{i+1}] 距離: {distance:.3f} (小さいほど関連性が高い)")
         print(f"    {doc[:200]}...")
     print("---")
 
