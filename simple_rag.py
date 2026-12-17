@@ -15,21 +15,34 @@ if not api_key:
     print("エラー: APIキーがありません")
     exit(1)
 
+#os.environ("HF_TOKEN") = os.getenv("HF_TOKEN")
+os.environ["HF_TOKEN"] = os.getenv("HF_TOKEN")
+
 client = genai.Client(api_key=api_key)
 embedder = SentenceTransformer("all-MiniLM-L6-v2")
 
 ## ChromaDBの準備
-#chroma_client = chromadb.Client()
-#collection = chroma_client.create_collection(name="my_docs")
-
 # 永続化対応
 chroma_client = chromadb.PersistentClient(path="./chroma_db")
 
+#def split_text(text, chunk_size=500):
+#    chunks = []
+#    for i in range(0, len(text), chunk_size):
+#        chunks.append(text[i:i+chunk_size])
+#    return chunks
 
-def split_text(text, chunk_size=500):
+def split_text(text, chunk_size=500, overlap=100):
+    """テキストをoverlap付きで分割する"""
     chunks = []
-    for i in range(0, len(text), chunk_size):
-        chunks.append(text[i:i+chunk_size])
+    start = 0
+    text_length = len(text)
+
+    while start < text_length:
+        end = start + chunk_size
+        chunk = text[start:end]
+        chunks.append(chunk)
+        start += chunk_size - overlap
+    
     return chunks
 
 def read_file(file_path):
@@ -42,9 +55,9 @@ def read_file(file_path):
     else:
         return file_path.read_text(encoding="utf-8")
 
-chunk_size_input = input("チャンクサイズを入力(空白なら500):").strip()
-chunk_size = int(chunk_size_input) if chunk_size_input else 500
-print(f"チャンクサイズ: {chunk_size}")
+#chunk_size_input = input("チャンクサイズを入力(空白なら500):").strip()
+#chunk_size = int(chunk_size_input) if chunk_size_input else 500
+#print(f"チャンクサイズ: {chunk_size}")
 
 
 folder =input("要約したいフォルダのパスを入力(空欄なら現在のフォルダ): ").strip()
@@ -72,7 +85,8 @@ except:
     for file_path in txt_files:
         text = read_file(file_path)
         if text.strip():
-            chunks = split_text(text, chunk_size=chunk_size)
+            #chunks = split_text(text, chunk_size=chunk_size)
+            chunks = split_text(text, chunk_size=500, overlap=100)
             for chunk in chunks:
                 documents.append(chunk)
                 ids.append(f"doc_{doc_id}")
@@ -86,28 +100,6 @@ except:
         print("テキストファイルが見つかりません")
         exit(1)
 
-
-#documents = []
-#ids = []
-#doc_id = 0
-
-#for file_path in txt_files:
-#    text = read_file(file_path)
-#    if text.strip():
-#        chunks = split_text(text)
-#        for chunk in chunks:
-#            documents.append(chunk)
-#            ids.append(f"doc_{doc_id}")
-#            doc_id += 1
-
-
-#if documents:
-#    embeddings = embedder.encode(documents).tolist()
-#    collection.add(documents=documents, embeddings=embeddings, ids=ids)
-#    print(f"{len(documents)} 個の文書を登録しました")
-#else:
-#    print("テキストファイルが見つかりません")
-#    exit(1)
 
 history = []
 
